@@ -1,0 +1,12 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+
+# Python (if any scripts are added later)
+__pycache__/
+*.pyc
+.venv/
