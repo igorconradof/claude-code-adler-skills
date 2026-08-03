@@ -135,5 +135,3 @@ com prefácio de José Monir Nasser), especialmente:
 MIT — sinta-se livre para usar, modificar e compartilhar.
 
 ---
-
-🤖 Gerado com [Claude Code](https://claude.com/claude-code)
