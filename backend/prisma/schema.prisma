@@ -1,0 +1,520 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+model Account {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String       @db.VarChar(30)
+  name           String
+  type           AccountType
+  grupo          String?
+  subgrupo       String?
+  parentId       String?      @db.Uuid
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt DateTime @updatedAt
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  Account        Account?     @relation("AccountToAccount", fields: [parentId], references: [id])
+  other_Account  Account[]    @relation("AccountToAccount")
+
+  @@unique([organizationId, code])
+  @@index([organizationId, type])
+  @@index([parentId])
+}
+
+model ActionPlan {
+  id            String           @id @default(uuid()) @db.Uuid
+  indicatorId   String           @db.Uuid
+  responsibleId String           @db.Uuid
+  title         String
+  description   String?
+  status        ActionPlanStatus @default(OPEN)
+  dueDate       DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt DateTime @updatedAt
+  lockVersion   Int              @default(1)
+  User          User             @relation(fields: [responsibleId], references: [id])
+}
+
+model Branch {
+  id         String       @id @default(uuid()) @db.Uuid
+  companyId  String       @db.Uuid
+  name       String
+  createdAt  DateTime     @default(now())
+  updatedAt DateTime @updatedAt
+  Company    Company      @relation(fields: [companyId], references: [id])
+  CostCenter CostCenter[]
+  Goal       Goal[]
+}
+
+model BudgetCycle {
+  id            String            @id @default(uuid()) @db.Uuid
+  companyId     String            @db.Uuid
+  name          String
+  year          Int
+  status        BudgetCycleStatus @default(DRAFT)
+  startDate     DateTime
+  endDate       DateTime
+  createdAt     DateTime          @default(now())
+  updatedAt DateTime @updatedAt
+  Company       Company           @relation(fields: [companyId], references: [id])
+  BudgetVersion BudgetVersion[]
+}
+
+model BudgetDeltaRule {
+  id                String         @id @default(uuid()) @db.Uuid
+  scenarioId        String         @db.Uuid
+  targetAccountCode String         @db.VarChar(30)
+  type              DeltaRuleType  @default(PERCENTAGE)
+  value             Decimal        @db.Decimal(18, 4)
+  description       String?
+  createdAt         DateTime       @default(now())
+  lockVersion       Int            @default(1)
+  BudgetScenario    BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model BudgetLine {
+  id            String         @id @default(uuid()) @db.Uuid
+  versionId     String         @db.Uuid
+  costCenterId  String         @db.Uuid
+  accountCode   String         @db.VarChar(30)
+  accountName   String
+  type          BudgetLineType @default(EXPENSE)
+  amount        Decimal        @db.Decimal(18, 2)
+  period        String         @db.VarChar(7)
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt DateTime @updatedAt
+  lockVersion   Int            @default(1)
+  CostCenter    CostCenter     @relation(fields: [costCenterId], references: [id])
+  BudgetVersion BudgetVersion  @relation(fields: [versionId], references: [id])
+}
+
+model BudgetScenario {
+  id              String            @id @default(uuid()) @db.Uuid
+  versionId       String            @db.Uuid
+  name            String
+  description     String?
+  createdAt       DateTime          @default(now())
+  updatedAt DateTime @updatedAt
+  lockVersion     Int               @default(1)
+  BudgetDeltaRule BudgetDeltaRule[]
+  BudgetVersion   BudgetVersion     @relation(fields: [versionId], references: [id])
+}
+
+model BudgetVersion {
+  id                  String              @id @default(uuid()) @db.Uuid
+  cycleId             String              @db.Uuid
+  parentVersionId     String?             @db.Uuid
+  name                String
+  description         String?
+  status              BudgetVersionStatus @default(DRAFT)
+  isLocked            Boolean             @default(false)
+  version             Int                 @default(1)
+  createdAt           DateTime            @default(now())
+  updatedAt DateTime @updatedAt
+  BudgetLine          BudgetLine[]
+  BudgetScenario      BudgetScenario[]
+  BudgetCycle         BudgetCycle         @relation(fields: [cycleId], references: [id])
+  BudgetVersion       BudgetVersion?      @relation("BudgetVersionToBudgetVersion", fields: [parentVersionId], references: [id])
+  other_BudgetVersion BudgetVersion[]     @relation("BudgetVersionToBudgetVersion")
+}
+
+model Company {
+  id                  String               @id @default(uuid()) @db.Uuid
+  organizationId      String               @db.Uuid
+  name                String
+  document            String?              @db.VarChar(20)
+  addressStreet       String?              @db.VarChar(200)
+  addressNumber       String?              @db.VarChar(20)
+  addressComplement   String?              @db.VarChar(100)
+  addressNeighborhood String?              @db.VarChar(100)
+  addressCity         String?              @db.VarChar(100)
+  addressState        String?              @db.VarChar(2)
+  addressZip          String?              @db.VarChar(10)
+  phone               String?              @db.VarChar(20)
+  createdAt           DateTime             @default(now())
+  updatedAt DateTime @updatedAt
+  Branch              Branch[]
+  BudgetCycle         BudgetCycle[]
+  Organization        Organization         @relation(fields: [organizationId], references: [id])
+  DreModel            DreModel[]
+  IntegrationsConfig  IntegrationsConfig[]
+  LedgerEntry         LedgerEntry[]
+  ReconciliationLock  ReconciliationLock[]
+}
+
+model CostCenter {
+  id          String        @id @default(uuid()) @db.Uuid
+  branchId    String        @db.Uuid
+  code        String        @db.VarChar(20)
+  name        String
+  createdAt   DateTime      @default(now())
+  updatedAt DateTime @updatedAt
+  BudgetLine  BudgetLine[]
+  Branch      Branch        @relation(fields: [branchId], references: [id])
+  LedgerEntry LedgerEntry[]
+}
+
+model CostProfitEntry {
+  id                  String             @id @default(uuid()) @db.Uuid
+  integrationConfigId String             @db.Uuid
+  companyId           String             @db.Uuid
+  saleDate            String             @db.VarChar(10)
+  vehicleModel        String
+  vehicleBrand        String             @db.VarChar(100)
+  vehicleYear         String             @db.VarChar(10)
+  vehicleCylinder     String             @db.VarChar(20)
+  vehicleType         String             @db.VarChar(20)
+  vehicleChassis      String?
+  salespersonName     String
+  customerName        String?
+  saleValue           Decimal            @default(0) @db.Decimal(18, 2)
+  costValue           Decimal            @default(0) @db.Decimal(18, 2)
+  grossProfit         Decimal            @default(0) @db.Decimal(18, 2)
+  marginPercent       Decimal            @default(0) @db.Decimal(10, 4)
+  fiCommission        Decimal            @default(0) @db.Decimal(18, 2)
+  accessoriesValue    Decimal            @default(0) @db.Decimal(18, 2)
+  expenseValue        Decimal            @default(0) @db.Decimal(18, 2)
+  netProfit           Decimal            @default(0) @db.Decimal(18, 2)
+  periodStart         String             @db.VarChar(10)
+  periodEnd           String             @db.VarChar(10)
+  fetchedAt           DateTime           @default(now())
+  rawJson             Json?
+  IntegrationsConfig  IntegrationsConfig @relation(fields: [integrationConfigId], references: [id])
+
+  @@unique([integrationConfigId, vehicleChassis, saleDate])
+  @@index([companyId, periodStart, periodEnd])
+  @@index([companyId, saleDate])
+  @@index([companyId, salespersonName])
+  @@index([companyId, vehicleModel])
+}
+
+model DreAccountLink {
+  id           String       @id @default(uuid()) @db.Uuid
+  dreModelId   String       @db.Uuid
+  dreLineId    String       @db.Uuid
+  accountCode  String       @db.VarChar(30)
+  signal       Int          @default(1)
+  createdAt    DateTime     @default(now())
+  DreModelLine DreModelLine @relation(fields: [dreLineId], references: [id])
+  DreModel     DreModel     @relation(fields: [dreModelId], references: [id])
+
+  @@unique([dreLineId, accountCode])
+  @@index([dreModelId])
+}
+
+model DreModel {
+  id             String           @id @default(uuid()) @db.Uuid
+  companyId      String           @db.Uuid
+  name           String
+  structureJson  Json?
+  isDefault      Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt DateTime @updatedAt
+  DreAccountLink DreAccountLink[]
+  Company        Company          @relation(fields: [companyId], references: [id])
+  DreModelLine   DreModelLine[]
+}
+
+model DreModelLine {
+  id                 String            @id @default(uuid()) @db.Uuid
+  dreModelId         String            @db.Uuid
+  metricId           String?           @db.Uuid
+  parentId           String?           @db.Uuid
+  label              String
+  type               DreLineType       @default(FINANCIAL)
+  sortOrder          Int               @default(0)
+  isBold             Boolean           @default(false)
+  indentLevel        Int               @default(0)
+  DreAccountLink     DreAccountLink[]
+  DreModel           DreModel          @relation(fields: [dreModelId], references: [id])
+  MetricDictionary   MetricDictionary? @relation(fields: [metricId], references: [id])
+  DreModelLine       DreModelLine?     @relation("DreModelLineToDreModelLine", fields: [parentId], references: [id])
+  other_DreModelLine DreModelLine[]    @relation("DreModelLineToDreModelLine")
+}
+
+model Goal {
+  id          String      @id @default(uuid()) @db.Uuid
+  branchId    String      @db.Uuid
+  ownerId     String      @db.Uuid
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  status      String      @default("ACTIVE") @db.VarChar(20)
+  createdAt   DateTime    @default(now())
+  updatedAt DateTime @updatedAt
+  lockVersion Int         @default(1)
+  Branch      Branch      @relation(fields: [branchId], references: [id])
+  User        User        @relation(fields: [ownerId], references: [id])
+  Indicator   Indicator[]
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  key            String   @db.VarChar(255)
+  statusCode     Int
+  responseJson   String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, key])
+  @@index([expiresAt])
+}
+
+model Indicator {
+  id                String            @id @default(uuid()) @db.Uuid
+  goalId            String            @db.Uuid
+  baseMetricId      String            @db.Uuid
+  name              String
+  targetValue       Decimal           @db.Decimal(18, 4)
+  warningThreshold  Decimal           @db.Decimal(18, 4)
+  criticalThreshold Decimal           @db.Decimal(18, 4)
+  period            IndicatorPeriod   @default(MONTHLY)
+  unit              String?           @db.VarChar(10)
+  createdAt         DateTime          @default(now())
+  updatedAt DateTime @updatedAt
+  lockVersion       Int               @default(1)
+  MetricDictionary  MetricDictionary  @relation(fields: [baseMetricId], references: [id])
+  Goal              Goal              @relation(fields: [goalId], references: [id])
+  IndicatorResult   IndicatorResult[]
+}
+
+model IndicatorResult {
+  id          String     @id @default(uuid()) @db.Uuid
+  indicatorId String     @db.Uuid
+  period      String     @db.VarChar(7)
+  value       Decimal    @db.Decimal(18, 4)
+  source      SourceType
+  recordedAt  DateTime   @default(now())
+  Indicator   Indicator  @relation(fields: [indicatorId], references: [id])
+
+  @@unique([indicatorId, period, source])
+}
+
+model IntegrationsConfig {
+  id                String              @id @default(uuid()) @db.Uuid
+  companyId         String              @db.Uuid
+  erpType           ErpType             @default(MICROWORK_CLOUD)
+  name              String
+  apiBaseUrl        String
+  apiKey            String
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt DateTime @updatedAt
+  companyListJson   String?             @db.VarChar(200)
+  reportConfigId    Int?
+  reportFilters     String?             @db.VarChar(500)
+  reportLayoutId    Int?
+  reportQueryId     Int?
+  CostProfitEntry   CostProfitEntry[]
+  Company           Company             @relation(fields: [companyId], references: [id])
+  TrialBalanceEntry TrialBalanceEntry[]
+
+  @@unique([companyId, erpType])
+}
+
+model LedgerEntry {
+  id             String     @id @default(uuid()) @db.Uuid
+  companyId      String     @db.Uuid
+  costCenterId   String     @db.Uuid
+  accountCode    String     @db.VarChar(30)
+  accountName    String
+  period         String     @db.VarChar(7)
+  value          Decimal    @db.Decimal(18, 2)
+  sourceSystem   String     @db.VarChar(50)
+  sourcePriority Int        @default(100)
+  externalId     String?    @db.VarChar(100)
+  frozen         Boolean    @default(false)
+  importedAt     DateTime   @default(now())
+  Company        Company    @relation(fields: [companyId], references: [id])
+  CostCenter     CostCenter @relation(fields: [costCenterId], references: [id])
+
+  @@unique([externalId, sourceSystem, period])
+  @@index([accountCode, costCenterId, period, sourcePriority])
+}
+
+model MetricDependency {
+  id                                                           String           @id @default(uuid()) @db.Uuid
+  sourceId                                                     String           @db.Uuid
+  targetId                                                     String           @db.Uuid
+  MetricDictionary_MetricDependency_sourceIdToMetricDictionary MetricDictionary @relation("MetricDependency_sourceIdToMetricDictionary", fields: [sourceId], references: [id])
+  MetricDictionary_MetricDependency_targetIdToMetricDictionary MetricDictionary @relation("MetricDependency_targetIdToMetricDictionary", fields: [targetId], references: [id])
+
+  @@unique([sourceId, targetId])
+}
+
+model MetricDictionary {
+  id                                                           String             @id @default(uuid()) @db.Uuid
+  code                                                         String             @unique @db.VarChar(50)
+  name                                                         String
+  description                                                  String?
+  type                                                         String             @db.VarChar(20)
+  expressionJson                                               Json?
+  status                                                       MetricStatus       @default(ACTIVE)
+  createdAt                                                    DateTime           @default(now())
+  updatedAt DateTime @updatedAt
+  DreModelLine                                                 DreModelLine[]
+  Indicator                                                    Indicator[]
+  MetricDependency_MetricDependency_sourceIdToMetricDictionary MetricDependency[] @relation("MetricDependency_sourceIdToMetricDictionary")
+  MetricDependency_MetricDependency_targetIdToMetricDictionary MetricDependency[] @relation("MetricDependency_targetIdToMetricDictionary")
+}
+
+model Organization {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String
+  document            String?   @db.VarChar(20)
+  addressStreet       String?   @db.VarChar(200)
+  addressNumber       String?   @db.VarChar(20)
+  addressComplement   String?   @db.VarChar(100)
+  addressNeighborhood String?   @db.VarChar(100)
+  addressCity         String?   @db.VarChar(100)
+  addressState        String?   @db.VarChar(2)
+  addressZip          String?   @db.VarChar(10)
+  phone               String?   @db.VarChar(20)
+  createdAt           DateTime  @default(now())
+  updatedAt DateTime @updatedAt
+  Account             Account[]
+  Company             Company[]
+  User                User[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([userId])
+}
+
+model ReconciliationLock {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  period    String   @db.VarChar(7)
+  lockedBy  String
+  lockedAt  DateTime @default(now())
+  Company   Company  @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, period])
+}
+
+model TrialBalanceEntry {
+  id                  String             @id @default(uuid()) @db.Uuid
+  integrationConfigId String             @db.Uuid
+  companyId           String             @db.Uuid
+  accountCode         String             @db.VarChar(30)
+  accountName         String
+  previousBalance     Decimal            @default(0) @db.Decimal(18, 2)
+  debit               Decimal            @default(0) @db.Decimal(18, 2)
+  credit              Decimal            @default(0) @db.Decimal(18, 2)
+  currentBalance      Decimal            @default(0) @db.Decimal(18, 2)
+  periodStart         String             @db.VarChar(10)
+  periodEnd           String             @db.VarChar(10)
+  fetchedAt           DateTime           @default(now())
+  IntegrationsConfig  IntegrationsConfig @relation(fields: [integrationConfigId], references: [id])
+
+  @@unique([integrationConfigId, accountCode, periodStart, periodEnd])
+  @@index([companyId, periodStart, periodEnd])
+}
+
+model User {
+  id                 String               @id @default(uuid()) @db.Uuid
+  organizationId     String               @db.Uuid
+  email              String               @unique
+  passwordHash       String?
+  name               String
+  role               String               @default("VIEWER") @db.VarChar(20)
+  createdAt          DateTime             @default(now())
+  updatedAt DateTime @updatedAt
+  avatarUrl          String?
+  googleId           String?              @unique
+  tokenVersion       Int                  @default(1)
+  ActionPlan         ActionPlan[]
+  Goal               Goal[]
+  PasswordResetToken PasswordResetToken[]
+  Organization       Organization         @relation(fields: [organizationId], references: [id])
+}
+
+enum AccountType {
+  ATIVO
+  PASSIVO
+  RECEITA
+  CUSTO
+  DESPESA
+  INVESTIMENTO
+  OUTROS
+}
+
+enum ActionPlanStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BudgetCycleStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum BudgetLineType {
+  REVENUE
+  COST
+  EXPENSE
+  INVESTMENT
+}
+
+enum BudgetVersionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum DeltaRuleType {
+  PERCENTAGE
+  ABSOLUTE
+}
+
+enum DreLineType {
+  FINANCIAL
+  CALCULATED
+  SUBTOTAL
+  HEADER
+}
+
+enum ErpType {
+  MICROWORK_CLOUD
+}
+
+enum IndicatorPeriod {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum MetricStatus {
+  ACTIVE
+  DEPRECATED
+}
+
+enum SourceType {
+  BUDGET
+  ACTUAL
+  FORECAST
+}
